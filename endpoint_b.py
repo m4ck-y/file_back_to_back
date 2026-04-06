@@ -47,6 +47,8 @@ async def upload_files(
     metadata_dict = json.loads(metadata)
 
     results = []
+    CHUNK_SIZE = 1024 * 1024  # 1MB
+
     for file in files:
         file_id = file.filename
         target_path = metadata_dict.get(file_id)
@@ -58,9 +60,10 @@ async def upload_files(
         full_path = DATA_DIR / target_path
         full_path.parent.mkdir(parents=True, exist_ok=True)
 
-        content = await file.read()
+        # Streaming: leer y escribir en chunks
         with open(full_path, "wb") as f:
-            f.write(content)
+            while chunk := await file.read(CHUNK_SIZE):
+                f.write(chunk)
 
         results.append({"file_id": file_id, "path": str(full_path), "status": "saved"})
 
