@@ -50,7 +50,7 @@ async def upload_files(
         files_data = []
         for file in files:
             content = await file.read()
-            files_data.append((file.filename, content))
+            files_data.append(("files", (file.filename, content)))
 
         response = await client.post(
             "http://localhost:8001/endpoint_b",
