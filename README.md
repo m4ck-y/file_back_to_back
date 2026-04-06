@@ -1,12 +1,13 @@
-objetivo 
+# Objetivo
 
-crear dos endpoit
+Crear dos endpoints que se comuniquen entre sí para subir múltiples archivos.
 
-el primero que reciba un array de files y un array de json con la siguiente estructura
-el name de la imagen es unico, 
-lo que se requiere es que cada archivo tenga su propio path pero se subiran multiples archivos asi que mejor se usaran un solo endpoint para subir multiples archivos
+## Estructura
 
-desde el servicio a , y el servicio b los recibira de igual forma con arrays y json con los path correspondientes
+El endpoint recibe:
+- Array de archivos (FormData)
+- Array de JSON con la siguiente estructura:
+```json
 [
     {
         "name": "file1.pdf",
@@ -17,9 +18,20 @@ desde el servicio a , y el servicio b los recibira de igual forma con arrays y j
         "path": "path/folder2/file2.jpg"
     }
 ]
+```
 
+## Comandos
 
+```bash
+# Endpoint A (puerto 8000)
 uv run uvicorn endpoint_a:app --reload
-uv run uvicorn endpoint_b:app --reload
 
-uv run uvicorn endpoint_b:app --port 8081 --reload
+# Endpoint B (puerto 8001)
+uv run uvicorn endpoint_b:app --port 8001 --reload
+```
+
+## Flujo
+
+1. Cliente envía archivos + metadata JSON a endpoint_a
+2. endpoint_a reenvía a endpoint_b usando httpx con FormData
+3. endpoint_b procesa y guarda los archivos en sus paths correspondientes
