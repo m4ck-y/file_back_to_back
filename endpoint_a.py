@@ -44,7 +44,6 @@ async def upload_files(
     ]
     ```
     """
-    metadata_list = json.loads(metadata)
 
     async with httpx.AsyncClient() as client:
         files_data = []
