@@ -1,0 +1,22 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+
+        {
+            "name": "Uvicornn Modulo A",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "uvicorn",
+            "args": ["endpoint_a:app","--port", "8000", "--reload"]
+        },
+        {
+            "name": "Uvicornn Modulo B",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "uvicorn",
+            "args": ["endpoint_b:app","--port", "8001", "--reload"]}
+    ]
+}

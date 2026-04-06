@@ -1,55 +1,54 @@
 from fastapi import FastAPI, File, UploadFile, Form
-from typing import Annotated, List
+from typing import Annotated, List, Optional
 import httpx
 import json
 
-app = FastAPI()
+from utils.metadata import generate_metadata
 
-metadata_example = [
-    {"name": "file1.pdf", "path": "documents/file1.pdf"},
-    {"name": "file2.jpg", "path": "images/file2.jpg"},
-]
+app = FastAPI()
 
 
 @app.post(
     "/endpoint_a",
     summary="Subir archivos a endpoint B",
-    description="Recibe un array de archivos y un JSON con metadata (name y path), luego reenvía al endpoint B",
 )
 async def upload_files(
     files: Annotated[
         List[UploadFile],
-        File(description="Array de archivos a subir"),
+        File(description="Archivos a subir"),
     ],
     metadata: Annotated[
-        str,
+        Optional[str],
         Form(
-            description='JSON array con [{"name": "filename", "path": "ruta/archivo"}]',
-            example=json.dumps(metadata_example),
+            description='JSON dict: {"file_id": "path/to/file"}. Si es None, se genera auto.'
         ),
-    ],
+    ] = None,
 ):
     """
     Recibe archivos y metadata, reenvía al endpoint B.
 
-    ## Parámetros
+    - Si metadata es None: se genera automáticamente
+    - file_id = uuid + extensión
+    - path = aleatorio (uploads/{file_id})
 
-    - **files**: Lista de archivos (PDF, imágenes, etc.)
-    - **metadata**: JSON array con la estructura:
-
-    ```json
-    [
-        {"name": "file1.pdf", "path": "documents/file1.pdf"},
-        {"name": "file2.jpg", "path": "images/file2.jpg"}
-    ]
-    ```
+    El cliente puede enviar metadata propio si necesita paths específicos.
     """
+    # Si no hay metadata, generar automáticamente
+    if not metadata or not metadata.strip():
+        metadata_dict = generate_metadata(files)
+        file_ids = list(metadata_dict.keys())
+        metadata = json.dumps(metadata_dict)
+    else:
+        metadata_dict = json.loads(metadata)
+        file_ids = list(metadata_dict.keys())
 
+    # Reenviar a endpoint_b
     async with httpx.AsyncClient() as client:
         files_data = []
-        for file in files:
-            content = await file.read()
-            files_data.append(("files", (file.filename, content)))
+        for i, file in enumerate(files):
+            # El filename del archivo DEBE ser el file_id (generado o del metadata)
+            new_filename = file_ids[i]
+            files_data.append(("files", (new_filename, file.file)))
 
         response = await client.post(
             "http://localhost:8001/endpoint_b",
@@ -61,8 +60,7 @@ async def upload_files(
 
 
 @app.get("/test")
-async def endpoint_a():
-    """Endpoint de prueba para verificar conexión con endpoint B"""
+async def test():
     async with httpx.AsyncClient() as client:
         response = await client.get("http://localhost:8001/test")
         return response.json()

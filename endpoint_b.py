@@ -1,75 +1,72 @@
 from fastapi import FastAPI, File, UploadFile, Form
 from typing import Annotated, List
 import json
+import shutil
 from pathlib import Path
 
 app = FastAPI()
 
-metadata_example = [
-    {"name": "file1.pdf", "path": "documents/file1.pdf"},
-    {"name": "file2.jpg", "path": "images/file2.jpg"},
-]
+DATA_DIR = Path("data")
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+metadata_example = {
+    "file_123": "documents/contract.pdf",
+    "file_456": "images/photo.jpg",
+}
 
 
 @app.post(
     "/endpoint_b",
     summary="Recibir y guardar archivos",
-    description="Recibe un array de archivos y un JSON con metadata (name y path), luego guarda los archivos en la carpeta uploads",
 )
 async def upload_files(
     files: Annotated[
         List[UploadFile],
-        File(description="Array de archivos a guardar"),
+        File(description="Archivos a guardar (filename = file_id)"),
     ],
     metadata: Annotated[
         str,
         Form(
-            description='JSON array con [{"name": "filename", "path": "ruta/archivo"}]',
+            description='JSON dict: {"file_id": "path/to/file"}',
             example=json.dumps(metadata_example),
         ),
     ],
 ):
     """
-    Recibe archivos y metadata, luego guarda los archivos en la carpeta uploads.
-
-    ## Parámetros
-
-    - **files**: Lista de archivos (PDF, imágenes, etc.)
-    - **metadata**: JSON array con la estructura:
-
-    ```json
-    [
-        {"name": "file1.pdf", "path": "documents/file1.pdf"},
-        {"name": "file2.jpg", "path": "images/file2.jpg"}
-    ]
-    ```
-
-    ## Respuesta
-
-    Retorna lista de archivos guardados con su nombre, path y estado.
+    Guarda archivos en data/ usando el path del metadata.
     """
-    metadata_list = json.loads(metadata)
+    # Limpiar data/ antes de guardar
+    print(f"DATA_DIR exists: {DATA_DIR.exists()}")
+    print(f"DATA_DIR: {DATA_DIR}")
+    if DATA_DIR.exists():
+        print(f"Borrando: {DATA_DIR}")
+        shutil.rmtree(DATA_DIR)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"data/ limpiado y recreado")
+
+    metadata_dict = json.loads(metadata)
 
     results = []
+    for file in files:
+        file_id = file.filename
+        target_path = metadata_dict.get(file_id)
 
-    for file, meta in zip(files, metadata_list):
-        file_name = meta.get("name", file.filename)
+        if not target_path:
+            results.append({"file_id": file_id, "status": "path not found"})
+            continue
 
-        uploads_dir = Path("uploads")
-        uploads_dir.mkdir(exist_ok=True)
-
-        full_path = uploads_dir / file_name
+        full_path = DATA_DIR / target_path
+        full_path.parent.mkdir(parents=True, exist_ok=True)
 
         content = await file.read()
         with open(full_path, "wb") as f:
             f.write(content)
 
-        results.append({"name": file_name, "path": str(full_path), "status": "saved"})
+        results.append({"file_id": file_id, "path": str(full_path), "status": "saved"})
 
     return {"status": "success", "files": results}
 
 
 @app.get("/test")
-async def endpoint_b():
-    """Endpoint de prueba para verificar que el servicio está activo"""
+async def test():
     return {"status": "success", "message": "Endpoint B working"}
